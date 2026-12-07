@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Whisper AI model binaries (too large for GitHub; store locally in models/)
+models/
+
+# Generated MP4 video renders, user uploads, preview cache & test media
+outputs/
+uploads/
+
+# Environment & logs
+.env
+*.log
+
+# macOS Finder / editor files
+.DS_Store

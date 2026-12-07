@@ -1,0 +1,18 @@
+{
+  "name": "music-lyrics-as-source-code",
+  "version": "1.0.0",
+  "description": "Cinematic 3D vertical music video generator transforming song lyrics into live-typed neon source code",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "render-demo": "node scripts/render-demo.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "js-yaml": "^5.5.1",
+    "multer": "^2.0.0",
+    "puppeteer-core": "^24.0.0",
+    "three": "^0.174.0"
+  }
+}

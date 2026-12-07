@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lyrics as Source Code — 3D Motion Studio</title>
+  <link rel="stylesheet" href="/css/studio.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/three/build/three.module.js",
+        "three/addons/": "/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Left Stage: 9:16 Vertical Preview Viewport -->
+    <section class="stage-pane">
+      <div class="stage-header">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span class="brand-title">LYRICS // SOURCE_CODE</span>
+          <span class="brand-badge">9:16 · 1080×1920 · 30FPS</span>
+        </div>
+        <div class="stage-telemetry">
+          <span id="telemetry-beats">BEATS: 0</span>
+          <span id="telemetry-time">00.00s / 00.00s</span>
+        </div>
+      </div>
+
+      <div class="viewport-frame">
+        <div class="phone-bezel">
+          <canvas id="preview-canvas" width="540" height="960"></canvas>
+        </div>
+      </div>
+
+      <div class="transport-bar">
+        <button id="btn-play" class="btn btn-primary" type="button">▶ Play Preview</button>
+        <button id="btn-restart" class="btn btn-ghost" type="button">⟲ Reset</button>
+        <input id="scrub-slider" type="range" min="0" max="28" step="0.01" value="0" />
+        <span id="scrub-label" class="mono-readout">0.00s</span>
+        <select id="playback-rate" class="rate-select" title="Velocidad de reproducción">
+          <option value="0.5">0.5×</option>
+          <option value="0.75">0.75×</option>
+          <option value="1" selected>1.0×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Right Dock: Workflow Controls -->
+    <aside class="control-dock">
+      <div class="dock-tabs dock-tabs-5">
+        <button class="tab-btn active" data-tab="tab-search" type="button">1. Buscar</button>
+        <button class="tab-btn" data-tab="tab-lyrics" type="button">2. Código</button>
+        <button class="tab-btn" data-tab="tab-sync" type="button">3. Sincronía</button>
+        <button class="tab-btn" data-tab="tab-audio" type="button">4. Estilo</button>
+        <button class="tab-btn" data-tab="tab-export" type="button">5. MP4</button>
+      </div>
+
+      <!-- Tab 1: Music Search (LRCLIB + Authorized Preview & Fragment Selector) -->
+      <div id="tab-search" class="tab-panel active">
+        <div class="panel-group">
+          <label>Buscador Musical (LRCLIB + Catálogo Autorizado)</label>
+          <div class="search-form">
+            <input id="search-track" type="text" placeholder="Nombre de la canción (ej. Blinding Lights)" />
+            <input id="search-artist" type="text" placeholder="Artista (opcional)" />
+            <button id="btn-search-music" class="btn btn-primary" type="button">🔍 Buscar Canción</button>
+          </div>
+          <div id="search-status" class="muted-text">Busca cualquier canción por título y artista para obtener letra, portada, audio autorizado y timestamps.</div>
+          <div id="search-results" class="search-results"></div>
+        </div>
+
+        <div id="fragment-panel" class="panel-group hidden">
+          <div class="selected-track-card">
+            <img id="sel-artwork" class="sel-artwork" alt="Portada" />
+            <div class="sel-meta">
+              <div id="sel-title" class="sel-title">—</div>
+              <div id="sel-artist" class="sel-artist">—</div>
+              <div id="sel-album" class="muted-text">—</div>
+              <div class="sel-badges">
+                <span id="sel-sync-badge" class="sync-badge">—</span>
+                <span id="sel-audio-badge" class="sync-badge">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="fragment-warning" class="alert-box hidden"></div>
+
+          <div class="fragment-timeline-box">
+            <div class="group-head">
+              <label>Selección de Fragmento</label>
+              <span id="frag-available-label" class="muted-text">Disponible: 0:30</span>
+            </div>
+            <canvas id="fragment-timeline-canvas" width="400" height="64"></canvas>
+            <div class="frag-drag-hint muted-text">Arrastra la región verde para moverla en la canción o arrastra los bordes para ajustar inicio/fin.</div>
+            <div class="frag-inputs-row">
+              <label class="frag-field">
+                <span>Inicio (mm:ss o seg)</span>
+                <input id="frag-start" type="text" value="0:00" class="num-input" />
+              </label>
+              <label class="frag-field">
+                <span>Final (mm:ss o seg)</span>
+                <input id="frag-end" type="text" value="0:30" class="num-input" />
+              </label>
+              <div class="frag-field">
+                <span>Duración</span>
+                <span id="frag-duration-label" class="mono-pill">0:30 (30.0s)</span>
+              </div>
+              <button id="btn-play-fragment" class="btn btn-accent" type="button">▶ Escuchar</button>
+            </div>
+          </div>
+
+          <div class="row-actions frag-actions">
+            <button id="btn-apply-fragment" class="btn btn-primary" type="button">✔ Confirmar Fragmento</button>
+            <button id="btn-pick-local-audio" class="btn btn-ghost" type="button" title="Cargar archivo de audio completo propio">📁 Audio Completo</button>
+            <button id="btn-use-catalog-preview" class="btn btn-ghost hidden" type="button" title="Volver al preview de 30s del catálogo">↺ Preview 30s</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Lyrics & Generated Source Code (Manual fallback preserved) -->
+      <div id="tab-lyrics" class="tab-panel">
+        <div class="panel-group">
+          <div class="group-head">
+            <label for="lyrics-input">Letra de la canción (soporta secciones [Chorus] o LRC [mm:ss.xx])</label>
+            <button id="btn-load-demo" class="btn-link" type="button">Cargar Demo</button>
+          </div>
+          <textarea id="lyrics-input" rows="8" spellcheck="false" placeholder="Pega aquí la letra de tu canción..."></textarea>
+          <div class="row-actions">
+            <button id="btn-transform" class="btn btn-accent" type="button">⚡ Transformar Letra → Código</button>
+          </div>
+        </div>
+
+        <div class="panel-group">
+          <div class="group-head">
+            <label for="code-editor">Código fuente generado (editable en vivo)</label>
+            <span id="line-count-badge" class="mono-pill">0 líneas</span>
+          </div>
+          <textarea id="code-editor" rows="11" class="code-textarea" spellcheck="false"></textarea>
+        </div>
+      </div>
+
+      <!-- Tab 2: Speech Recognition & Forced Alignment Sync -->
+      <div id="tab-sync" class="tab-panel">
+        <div class="panel-group">
+          <div class="group-head">
+            <label for="align-lang">Sincronización Automática (ASR + Forced Alignment)</label>
+            <select id="align-lang" class="rate-select">
+              <option value="auto" selected>Auto-detectar</option>
+              <option value="es">Español (es)</option>
+              <option value="en">English (en)</option>
+              <option value="pt">Portugués (pt)</option>
+              <option value="fr">Francés (fr)</option>
+              <option value="ja">Japonés (ja)</option>
+            </select>
+          </div>
+          <div class="row-actions sync-actions">
+            <button id="btn-auto-align" class="btn btn-primary" type="button">🎯 Auto-Alinear Letra con Audio</button>
+            <button id="btn-reset-align" class="btn btn-ghost" type="button" title="Volver a tiempos estimados">⟲</button>
+          </div>
+          <div id="align-status" class="mono-readout muted-text">Sin alineación vocal ejecutada aún.</div>
+        </div>
+
+        <div class="panel-group sync-list-group">
+          <div class="group-head">
+            <label>Inspector &amp; Ajuste Manual de Timestamps</label>
+            <span id="sync-match-badge" class="mono-pill">—</span>
+          </div>
+          <p class="muted-text sync-hint">Usa <strong>▶</strong> para escuchar, <strong>📍</strong> para fijar el inicio al tiempo actual del audio, o ajusta los segundos sin regenerar el código.</p>
+          <div id="sync-list" class="sync-list"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Audio & Visual Configuration -->
+      <div id="tab-audio" class="tab-panel">
+        <div class="panel-group">
+          <label>Archivo de Audio</label>
+          <div class="audio-upload-box">
+            <input id="audio-file-input" type="file" accept="audio/*" />
+            <div class="audio-meta">
+              <span id="audio-name" class="mono-readout">neon-syntax-demo.mp3</span>
+              <span id="audio-stats" class="muted-text">Analizando...</span>
+            </div>
+          </div>
+          <canvas id="waveform-canvas" width="420" height="56"></canvas>
+        </div>
+
+        <div class="panel-group">
+          <div class="group-head">
+            <label>Paleta CRT Neón</label>
+            <div class="preset-pills">
+              <button class="preset-btn active" data-preset="neonMatrix" type="button">Matrix</button>
+              <button class="preset-btn" data-preset="cyberCyan" type="button">Cyber Cyan</button>
+              <button class="preset-btn" data-preset="emeraldMinimal" type="button">Phosphor</button>
+            </div>
+          </div>
+          <div class="color-grid">
+            <label class="color-item"><span>Principal</span><input id="col-primary" type="color" value="#00ff88" /></label>
+            <label class="color-item"><span>Lima / Strings</span><input id="col-secondary" type="color" value="#a3ff12" /></label>
+            <label class="color-item"><span>Azul / Keywords</span><input id="col-tertiary" type="color" value="#6ee7ff" /></label>
+            <label class="color-item"><span>Texto</span><input id="col-text" type="color" value="#eefcf5" /></label>
+            <label class="color-item"><span>Grid 3D</span><input id="col-grid" type="color" value="#00e676" /></label>
+          </div>
+        </div>
+
+        <div class="panel-group">
+          <div class="group-head">
+            <label for="cfg-animation-style">Estilo de Animación de Cámara</label>
+          </div>
+          <div id="animation-style-cards" class="anim-style-cards"></div>
+          <select id="cfg-animation-style" class="rate-select anim-style-select" title="Estilo de animación">
+            <option value="classic_director">Vista actual</option>
+            <option value="dynamic_follow">Zoom dinámico y seguimiento</option>
+          </select>
+        </div>
+
+        <div class="panel-group">
+          <label>Parámetros de Animación y Óptica</label>
+          <div class="slider-row">
+            <span>Velocidad escritura</span>
+            <input id="cfg-speed" type="range" min="0.4" max="2.2" step="0.05" value="1.0" />
+            <span id="val-speed" class="mono-val">1.00×</span>
+          </div>
+          <div class="slider-row">
+            <span>Duración (seg, 0 = auto)</span>
+            <input id="cfg-duration" type="number" min="0" max="600" step="1" value="0" class="num-input" />
+          </div>
+          <div class="slider-row">
+            <span>Resplandor (Bloom)</span>
+            <input id="cfg-bloom" type="range" min="0.1" max="1.6" step="0.05" value="0.58" />
+            <span id="val-bloom" class="mono-val">0.58</span>
+          </div>
+          <div class="slider-row">
+            <span>Iluminación CRT</span>
+            <input id="cfg-crt" type="range" min="0.0" max="1.0" step="0.05" value="0.42" />
+            <span id="val-crt" class="mono-val">0.42</span>
+          </div>
+          <div class="slider-row">
+            <span>Profundidad de campo</span>
+            <input id="cfg-dof" type="range" min="0.0" max="1.0" step="0.05" value="0.38" />
+            <span id="val-dof" class="mono-val">0.38</span>
+          </div>
+          <div class="slider-row">
+            <span>Movimiento de cámara</span>
+            <input id="cfg-cam" type="range" min="0.0" max="1.5" step="0.05" value="1.0" />
+            <span id="val-cam" class="mono-val">1.00×</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Export MP4 -->
+      <div id="tab-export" class="tab-panel">
+        <div class="panel-group">
+          <label>Especificaciones de Salida</label>
+          <ul class="spec-list">
+            <li><span>Resolución</span><strong id="spec-resolution">1080 × 1920 px (9:16 Vertical)</strong></li>
+            <li><span>Frame rate</span><strong id="spec-fps">60 FPS determinístico</strong></li>
+            <li><span>Códec</span><strong id="spec-codec">MP4 / H.264 High · AAC 320k</strong></li>
+            <li><span>Nitidez WebGL</span><strong>Textura 2× HiDPI + MSAA 4× HDR</strong></li>
+          </ul>
+          <div class="export-anim-row">
+            <label for="export-quality">Calidad / FPS</label>
+            <select id="export-quality" class="rate-select">
+              <option value="hd_30">Estándar · 1080p · 30 FPS (Rápido)</option>
+              <option value="hd_60" selected>Alta Fluidez · 1080p · 60 FPS (Recomendado)</option>
+              <option value="qhd_60">Alta Definición · 2K (1440×2560) · 60 FPS</option>
+              <option value="uhd_60">Ultra 4K · (2160×3840) · 60 FPS</option>
+            </select>
+          </div>
+          <div class="export-anim-row">
+            <label for="export-animation-style">Animación</label>
+            <select id="export-animation-style" class="rate-select">
+              <option value="classic_director">Vista actual</option>
+              <option value="dynamic_follow">Zoom dinámico y seguimiento</option>
+            </select>
+          </div>
+          <button id="btn-render-mp4" class="btn btn-primary btn-full" type="button">🎬 Renderizar Video MP4</button>
+          <div id="render-progress-wrap" class="progress-wrap hidden">
+            <div class="progress-bar"><div id="render-progress-fill" class="progress-fill"></div></div>
+            <div id="render-status-text" class="mono-readout">Iniciando motor...</div>
+          </div>
+        </div>
+
+        <div id="export-result-box" class="panel-group hidden">
+          <label>Video Renderizado</label>
+          <video id="exported-video" controls playsinline class="exported-preview"></video>
+          <a id="download-mp4-link" class="btn btn-accent btn-full" download="lyrics-as-code-1080x1920.mp4">⬇ Descargar MP4</a>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <audio id="preview-audio" crossorigin="anonymous" preload="auto"></audio>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Headless Render Stage</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #000000;
+    }
+    #render-canvas {
+      width: 1080px;
+      height: 1920px;
+      display: block;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/three/build/three.module.js",
+        "three/addons/": "/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="render-canvas" width="1080" height="1920"></canvas>
+  <script type="module">
+    import { SceneEngine } from '/js/scene-engine.js';
+    import { sampleAudioAtTime } from '/js/audio-analyzer.js';
+
+    const canvas = document.getElementById('render-canvas');
+    let engine = null;
+    let timeline = null;
+    let audioAnalysis = null;
+    let fps = 30;
+
+    window.__initRenderScene = async (payload) => {
+      fps = payload.fps || 30;
+      timeline = payload.timeline;
+      audioAnalysis = payload.audioAnalysis;
+
+      const outW = Math.max(540, Math.min(2160, Math.round(Number(payload.width) || 1080)));
+      const outH = Math.max(960, Math.min(3840, Math.round(Number(payload.height) || 1920)));
+      document.documentElement.style.width = `${outW}px`;
+      document.documentElement.style.height = `${outH}px`;
+      document.body.style.width = `${outW}px`;
+      document.body.style.height = `${outH}px`;
+      canvas.width = outW;
+      canvas.height = outH;
+      canvas.style.width = `${outW}px`;
+      canvas.style.height = `${outH}px`;
+
+      if (!engine || engine.width !== outW || engine.height !== outH) {
+        engine?.dispose();
+        engine = new SceneEngine(canvas, {
+          width: outW,
+          height: outH,
+          pixelRatio: 1,
+          textureScale: outW >= 1800 ? 2.5 : 2
+        });
+      }
+      if (payload.palette) engine.setPalette(payload.palette);
+      if (payload.config) engine.setConfig(payload.config);
+
+      // Warm up shaders and font rendering
+      const s0 = sampleAudioAtTime(audioAnalysis, 0);
+      engine.renderFrameAt(timeline, 0, s0);
+      return true;
+    };
+
+    window.__renderFrameIndex = (frameIdx) => {
+      const t = frameIdx / fps;
+      const sample = sampleAudioAtTime(audioAnalysis, t);
+      engine.renderFrameAt(timeline, t, sample);
+      return canvas.toDataURL('image/png');
+    };
+
+    window.__renderReady = true;
+  </script>
+</body>
+</html>
